@@ -2,6 +2,8 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
+#include <cmath>
+
 namespace esphome {
 namespace emporia_vue {
 
@@ -104,16 +106,17 @@ void PhaseConfig::update_from_reading(const SensorReading &sensor_reading) {
     this->voltage_sensor_->publish_state(calibrated_voltage);
   }
 
+  // the raw frequency is 0 when there is no mains signal; publish NAN rather than dividing by zero
   uint16_t raw_frequency = sensor_reading.frequency;
   // validation that these sensors are allowed on this phase is done in the codegen stage
   if (this->frequency_sensor_) {
     // see https://github.com/emporia-vue-local/esphome/pull/88 for constant explanation
-    float frequency = EMPORIA_VUE_FREQUENCY_CONSTANT / static_cast<float>(raw_frequency);
+    float frequency = raw_frequency != 0 ? EMPORIA_VUE_FREQUENCY_CONSTANT / static_cast<float>(raw_frequency) : NAN;
     this->frequency_sensor_->publish_state(frequency);
   }
   if (this->phase_angle_sensor_) {
     uint16_t raw_phase_angle = sensor_reading.degrees[((uint8_t) this->input_wire_) - 1];
-    float phase_angle = ((float) raw_phase_angle) * 360.0f / ((float) raw_frequency);
+    float phase_angle = raw_frequency != 0 ? ((float) raw_phase_angle) * 360.0f / ((float) raw_frequency) : NAN;
     // this is truncated to a uint16_t on the vue 2
     this->phase_angle_sensor_->publish_state(phase_angle);
   }
