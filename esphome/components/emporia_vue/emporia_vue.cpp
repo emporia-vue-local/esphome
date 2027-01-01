@@ -75,9 +75,10 @@ void EmporiaVueComponent::update() {
 
   ESP_LOGV(TAG, "Received sensor reading with sequence #%d", sensor_reading.sequence_num);
 
-  if (this->last_sequence_num_ && sensor_reading.sequence_num > this->last_sequence_num_ + 1) {
-    ESP_LOGW(TAG, "Detected %d missing reading(s), data may not be accurate!",
-             sensor_reading.sequence_num - this->last_sequence_num_ - 1);
+  // uint8_t arithmetic keeps the difference correct when the sequence number wraps from 255 to 0
+  uint8_t sequence_delta = sensor_reading.sequence_num - this->last_sequence_num_;
+  if (this->has_last_sequence_num_ && sequence_delta > 1) {
+    ESP_LOGW(TAG, "Detected %d missing reading(s), data may not be accurate!", sequence_delta - 1);
   }
 
   for (auto *phase : this->phases_) {
@@ -88,6 +89,7 @@ void EmporiaVueComponent::update() {
   }
 
   this->last_sequence_num_ = sensor_reading.sequence_num;
+  this->has_last_sequence_num_ = true;
 
   this->callback_.call();
 }
