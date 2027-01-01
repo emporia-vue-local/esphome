@@ -58,15 +58,24 @@ void EmporiaVueComponent::update() {
   i2c::ErrorCode err = read(reinterpret_cast<uint8_t *>(&sensor_reading), sizeof(sensor_reading));
 
   if (err != i2c::ErrorCode::ERROR_OK) {
-    ESP_LOGE(TAG, "Failed to read from sensor due to I2C error %d", err);
+    // only log the first failure, otherwise this repeats on every poll
+    if (!this->status_has_warning()) {
+      ESP_LOGE(TAG, "Failed to read from sensor due to I2C error %d", err);
+    }
+    this->status_set_warning();
     return;
   }
 
   if (sensor_reading.end != 0) {
-    ESP_LOGE(TAG, "Failed to read from sensor due to a malformed reading, should end in null bytes but is %d",
-             sensor_reading.end);
+    if (!this->status_has_warning()) {
+      ESP_LOGE(TAG, "Failed to read from sensor due to a malformed reading, should end in null bytes but is %d",
+               sensor_reading.end);
+    }
+    this->status_set_warning();
     return;
   }
+
+  this->status_clear_warning();
 
   if (!sensor_reading.is_unread) {
     ESP_LOGV(TAG, "Ignoring sensor reading that is marked as read");
